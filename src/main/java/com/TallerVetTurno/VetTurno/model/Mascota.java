@@ -69,4 +69,14 @@ public class Mascota {
     public void setRaza(String raza) {
         this.raza = raza;
     }
+
+    public Propietario getPropietario() {
+        return propietario;
+    }
+
+    public void setPropietario(Propietario propietario) {
+        this.propietario = propietario;
+    }
+
+
 }

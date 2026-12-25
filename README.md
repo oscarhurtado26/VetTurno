@@ -19,3 +19,15 @@ JPA define las anotaciones como @Entity entre otras,
 Hibernete se encarga de traducir las clases java a SQL real para MYSQL y 
 JpaRepository se encarga de entregar el metodo Crud heredado.
 
+3. punto de control
+ - consulta de las tres entidades
+![img_6.png](img_6.png)
+![img_7.png](img_7.png)
+![img_8.png](img_8.png)
+ - Peticiones de creación
+![img_13.png](img_13.png)
+![img_14.png](img_14.png)
+![img_12.png](img_12.png)
+ - Demostración de los datos antes y después de reiniciar el servidor
+![img_15.png](img_15.png)
+

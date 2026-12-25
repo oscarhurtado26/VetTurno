@@ -1,0 +1,72 @@
+package com.TallerVetTurno.VetTurno.model;
+
+import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
+
+
+import java.util.ArrayList;
+import java.util.List;
+
+
+@Entity
+@Table(name = "mascotas")
+public class Mascota {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private long id;
+    @NotBlank
+    private String nombre;
+    @NotBlank
+    private String especie;
+
+    private String raza;
+
+    public Mascota(){}
+
+    public Mascota(long id, String nombre, String especie, String raza) {
+        this.id = id;
+        this.nombre = nombre;
+        this.especie = especie;
+        this.raza = raza;
+    }
+
+    @NotNull
+    @ManyToOne
+    @JoinColumn(name = "propietario_id")
+    private Propietario propietario;
+
+    @OneToMany(mappedBy = "mascota")
+    private List<Cita> citas = new ArrayList<>();
+    public long getId() {
+        return id;
+    }
+
+    public void setId(long id) {
+        this.id = id;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
+
+    public String getEspecie() {
+        return especie;
+    }
+
+    public void setEspecie(String especie) {
+        this.especie = especie;
+    }
+
+    public String getRaza() {
+        return raza;
+    }
+
+    public void setRaza(String raza) {
+        this.raza = raza;
+    }
+}

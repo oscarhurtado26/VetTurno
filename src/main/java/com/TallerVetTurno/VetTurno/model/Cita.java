@@ -2,29 +2,22 @@ package com.TallerVetTurno.VetTurno.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
-import org.antlr.v4.runtime.misc.NotNull;
+import jakarta.validation.constraints.NotNull;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "Citas")
 public class Cita {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
-    private LocalDate fechaCita;
+    private Long id;
+
+    @NotNull
+    private LocalDateTime fechaHora;
+
     @NotBlank
     private String motivo;
-
-    public Cita(){
-
-    }
-
-    public Cita(long id, LocalDate fechaCita, String motivo) {
-        this.id = id;
-        this.fechaCita = fechaCita;
-        this.motivo = motivo;
-    }
 
     @NotNull
     @ManyToOne
@@ -36,20 +29,30 @@ public class Cita {
     @JoinColumn(name = "veterinario_id")
     private Veterinario veterinario;
 
-    public long getId() {
+    public Cita() {
+    }
+
+    public Cita(LocalDateTime fechaHora, String motivo, Mascota mascota, Veterinario veterinario) {
+        this.fechaHora = fechaHora;
+        this.motivo = motivo;
+        this.mascota = mascota;
+        this.veterinario = veterinario;
+    }
+
+    public Long getId() {
         return id;
     }
 
-    public void setId(long id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
-    public LocalDate getFechaCita() {
-        return fechaCita;
+    public LocalDateTime getFechaHora() {
+        return fechaHora;
     }
 
-    public void setFechaCita(LocalDate fechaCita) {
-        this.fechaCita = fechaCita;
+    public void setFechaHora(LocalDateTime fechaHora) {
+        this.fechaHora = fechaHora;
     }
 
     public String getMotivo() {
@@ -58,5 +61,21 @@ public class Cita {
 
     public void setMotivo(String motivo) {
         this.motivo = motivo;
+    }
+
+    public Mascota getMascota() {
+        return mascota;
+    }
+
+    public void setMascota(Mascota mascota) {
+        this.mascota = mascota;
+    }
+
+    public Veterinario getVeterinario() {
+        return veterinario;
+    }
+
+    public void setVeterinario(Veterinario veterinario) {
+        this.veterinario = veterinario;
     }
 }

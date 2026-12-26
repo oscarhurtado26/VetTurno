@@ -10,9 +10,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @OpenAPIDefinition(
         info = @Info(
-                title = "API Gestor de Citas",
+                title = "VetTurno",
                 version = "1.0",
-                description = "API REST del catálogo de la tienda, con seguridad JWT."
+                description = "Agenda digital de Veterinaria Huellitas. Registra responsables, mascotas y veterinarios, y agenda citas sin cruce de horario."
         ),
         security = @SecurityRequirement(name = "bearerAuth")
 )

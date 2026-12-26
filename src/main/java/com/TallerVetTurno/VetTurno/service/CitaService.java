@@ -41,19 +41,19 @@ public class CitaService {
 
         Mascota mascota = mascotaRepository.findById(request.mascotaId())
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
+                        HttpStatus.BAD_REQUEST,
                         "Mascota no encontrada."
                 ));
 
         Veterinario veterinario = veterinarioRepository.findById(request.veterinarioId())
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
+                        HttpStatus.BAD_REQUEST,
                         "Veterinario no encontrado."
                 ));
 
         if (citaRepository.existsByVeterinarioIdAndFechaHora(veterinario.getId(), request.fechaHora())) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
+                    HttpStatus.BAD_REQUEST,
                     "El veterinario ya tiene una cita en ese horario."
             );
         }

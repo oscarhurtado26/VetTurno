@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/veterinario")
+@RequestMapping("/api/veterinarios")
 public class VeterinarioController {
 
     private final VeterinarioService veterinarioService;
@@ -29,7 +29,7 @@ public class VeterinarioController {
         return veterinarioService.obtenerPorId(id);
     }
 
-    @PostMapping("/crear")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public VeterinarioDTO crearVeterinario(@Valid @RequestBody VeterinarioRequest request) {
         return veterinarioService.agregarVeterinario(request);

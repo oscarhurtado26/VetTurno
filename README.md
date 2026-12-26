@@ -9,7 +9,7 @@ Doña Marta atiende la clínica con el doctor Andrés y con Paula, quien organiz
 | Persona | Rol en la API | Qué necesita |
 | --- | --- | --- |
 | Paula, recepcionista | USER | Registrar responsables y mascotas, agendar citas y consultar la agenda. |
-| Doña Marta, administradora | ADMIN (en el código el valor guardado es `ADMIn`) | Hacer el trabajo de recepción y registrar veterinarios. |
+| Doña Marta, administradora | ADMIN | Hacer el trabajo de recepción y registrar veterinarios. |
 | Doctor Andrés | No inicia sesión | Ver sus citas ordenadas y ligadas a la mascota correcta. |
 | Persona evaluadora | — | Ejecutar la API, leer las reglas y probar el flujo en Swagger con esta guía. |
 
@@ -57,7 +57,7 @@ Capas: `controller` recibe HTTP, `service` aplica reglas, `repository` habla con
 Requisitos: JDK 17, MySQL en marcha y Maven (o el wrapper incluido).
 
 1. Crea una base vacía llamada `vetturno`.
-2. En `src/main/resources/application.properties` deja la URL `jdbc:mysql://localhost:3306/vetturno` y escribe tu usuario y tu contraseña locales de MySQL. No subas contraseñas reales al repositorio.
+2. Copia `src/main/resources/application-local.properties.example` como `src/main/resources/application-local.properties` y escribe ahí tu usuario, tu contraseña de MySQL y un `JWT_SECRET` de al menos 32 caracteres. Ese archivo está en `.gitignore` y no se sube. `application.properties` solo lee esas variables (`DB_USER`, `DB_PASSWORD`, `JWT_SECRET`) y no guarda secretos.
 3. Hibernate usa `spring.jpa.hibernate.ddl-auto=update`: al arrancar crea o actualiza las tablas. No hace falta cargar datos a mano en Workbench.
 4. Desde la raíz del proyecto:
 
@@ -80,10 +80,16 @@ El servidor escucha en el puerto 8080. Si MySQL está apagado o la base `vetturn
 `POST /api/auth/register` siempre persiste `USER`. Para probar a Doña Marta:
 
 1. Registra el correo con el endpoint de registro.
-2. En la tabla `usuario`, cambia la columna `rol` de esa fila al texto exacto `ADMIn` (así está escrito el valor del enum `Rol`).
+2. En la tabla `usuario`, cambia la columna `rol` de esa fila al texto exacto `ADMIN`.
 3. Vuelve a iniciar sesión. El token nuevo lleva ese rol.
 
-Hoy `SecurityConfig` no limita `POST /api/veterinario/crear` a ese rol. Cualquier usuario autenticado puede crear un veterinario. Las reglas de `/api/productos` que aparecen en esa clase no corresponden a VetTurno. El taller pide 403 para USER y 201 para ADMIN en el alta de veterinarios; esa restricción todavía no está aplicada.
+Si en una base anterior el rol quedó como `ADMIn`, actualízalo antes de entrar:
+
+```sql
+UPDATE usuario SET rol = 'ADMIN' WHERE rol = 'ADMIn';
+```
+
+`POST /api/veterinarios` exige el rol ADMIN. Un USER autenticado recibe 403. El resto de la recepción (propietarios, mascotas, citas y las consultas) queda abierto a USER y ADMIN.
 
 ## Modelo de datos
 
@@ -95,7 +101,7 @@ Hibernate crea las tablas a partir de las entidades. Las llaves foráneas quedan
 | Mascota | `mascotas` | id, nombre, especie, raza, propietario | Nombre, especie y propietario obligatorios. Pertenece a un solo responsable. |
 | Veterinario | `veterinarios` | id, nombre, especialidad | Nombre y especialidad obligatorios. |
 | Cita | `Citas` | id, fechaHora, motivo, mascota, veterinario | Fecha futura, motivo obligatorio, sin coincidir con otra cita del mismo veterinario. |
-| Usuario | `usuario` | id, email, password, rol | Email único. Contraseña con BCrypt. Rol guardado como texto: `USER` o `ADMIn`. |
+| Usuario | `usuario` | id, email, password, rol | Email único. Contraseña con BCrypt. Rol guardado como texto: `USER` o `ADMIN`. |
 
 `Propietario` tiene la colección de mascotas y `Mascota` y `Veterinario` tienen la colección de citas para el mapeo. Las respuestas no devuelven esas colecciones: salen por DTO planos (`propietarioId` y `propietarioNombre` en la mascota; nombres de mascota, responsable y veterinario en la cita).
 
@@ -105,7 +111,7 @@ Las rutas de autenticación son públicas. El resto exige cabecera `Authorizatio
 
 Swagger está permitido sin token en `/swagger-ui/**` y `/v3/api-docs/**`. El botón Authorize envía el Bearer a las rutas de negocio.
 
-El taller nombra las colecciones en plural y sin el sufijo `/crear` (`/api/propietarios`, `/api/mascotas`, `/api/veterinarios`, `POST /api/citas`). Esta API usa las rutas de la tabla siguiente.
+Las colecciones van en plural y el alta es el POST de esa ruta, sin el sufijo `/crear`.
 
 ### Autenticación
 
@@ -114,42 +120,42 @@ El taller nombra las colecciones en plural y sin el sufijo `/crear` (`/api/propi
 | POST | `/api/auth/register` | Público | Crea un USER y devuelve `{ "token": "..." }` con estado 200. |
 | POST | `/api/auth/login` | Público | Comprueba correo y contraseña y devuelve un JWT vigente con estado 200. |
 
-Cuerpo de registro y de login: `email`, `password`. En el registro el correo es obligatorio y válido, y la contraseña es obligatoria con al menos 6 caracteres. El login no activa `@Valid`.
+Cuerpo de registro y de login: `email`, `password`. En el registro el correo es obligatorio y válido, y la contraseña es obligatoria con al menos 6 caracteres. El login también usa `@Valid`: correo obligatorio y válido, contraseña obligatoria. Una clave incorrecta responde 401 con `ApiError`, sin caer en el 500. Si el correo ya existe, el registro responde 400 y el mensaje “El correo ya está registrado.”
 
 ### Propietarios
 
-Base: `/api/propietario`. USER y ADMIN autenticados.
+Base: `/api/propietarios`. USER y ADMIN autenticados.
 
 | Método | Ruta | Estado | Cuerpo |
 | --- | --- | --- | --- |
-| POST | `/api/propietario/crear` | 201 | Entrada: `nombre`, `telefono`, `email`. Salida: `id`, `nombre`, `email`, `telefono`. |
-| GET | `/api/propietario` | 200 | Lista de DTO, sin mascotas anidadas. |
-| GET | `/api/propietario/{id}` | 200 | Un responsable. |
+| POST | `/api/propietarios` | 201 | Entrada: `nombre`, `telefono`, `email`. Salida: `id`, `nombre`, `email`, `telefono`. |
+| GET | `/api/propietarios` | 200 | Lista de DTO, sin mascotas anidadas. |
+| GET | `/api/propietarios/{id}` | 200 | Un responsable. |
 
 ### Mascotas
 
-Base: `/api/mascota`. USER y ADMIN autenticados.
+Base: `/api/mascotas`. USER y ADMIN autenticados.
 
 | Método | Ruta | Estado | Cuerpo |
 | --- | --- | --- | --- |
-| POST | `/api/mascota/crear` | 201 | Entrada: `nombre`, `especie`, `raza`, `propietarioId`. Salida: `id`, `nombre`, `especie`, `raza`, `propietarioId`, `propietarioNombre`. |
-| GET | `/api/mascota` | 200 | Lista sin citas anidadas. |
-| GET | `/api/mascota/{id}` | 200 | Una mascota. |
-| GET | `/api/mascota/propietario/{propietarioId}` | 200 | Mascotas de ese responsable. |
-| PUT | `/api/mascota/{id}` | 200 | Actualiza con el mismo cuerpo de creación. |
-| DELETE | `/api/mascota/{id}` | 204 | Elimina la mascota. |
+| POST | `/api/mascotas` | 201 | Entrada: `nombre`, `especie`, `raza`, `propietarioId`. Salida: `id`, `nombre`, `especie`, `raza`, `propietarioId`, `propietarioNombre`. |
+| GET | `/api/mascotas` | 200 | Lista sin citas anidadas. |
+| GET | `/api/mascotas/{id}` | 200 | Una mascota. |
+| GET | `/api/mascotas/propietario/{propietarioId}` | 200 | Mascotas de ese responsable. |
+| PUT | `/api/mascotas/{id}` | 200 | Actualiza con el mismo cuerpo de creación. |
+| DELETE | `/api/mascotas/{id}` | 204 | Elimina la mascota. |
 
-Si `propietarioId` no existe, el servicio responde 404.
+Si `propietarioId` no existe al crear o actualizar, el servicio responde 400 y no inserta la fila. Consultar un id que no existe sigue en 404.
 
 ### Veterinarios
 
-Base: `/api/veterinario`. Hoy exige solo estar autenticado. El taller pide que el POST sea solo de ADMIN.
+Base: `/api/veterinarios`. El GET lo pueden usar USER y ADMIN. El POST es solo de ADMIN.
 
 | Método | Ruta | Estado | Cuerpo |
 | --- | --- | --- | --- |
-| POST | `/api/veterinario/crear` | 201 | Entrada: `nombre`, `especialidad`. Salida: `id`, `nombre`, `especialidad`. |
-| GET | `/api/veterinario` | 200 | Lista de profesionales. |
-| GET | `/api/veterinario/{id}` | 200 | Un veterinario. |
+| POST | `/api/veterinarios` | 201 | Entrada: `nombre`, `especialidad`. Salida: `id`, `nombre`, `especialidad`. USER recibe 403. |
+| GET | `/api/veterinarios` | 200 | Lista de profesionales. |
+| GET | `/api/veterinarios/{id}` | 200 | Un veterinario. |
 
 ### Citas
 
@@ -157,7 +163,7 @@ Base: `/api/citas`. USER y ADMIN autenticados.
 
 | Método | Ruta | Estado | Cuerpo |
 | --- | --- | --- | --- |
-| POST | `/api/citas/crear` | 201 | Entrada: `fechaHora`, `motivo`, `mascotaId`, `veterinarioId`. |
+| POST | `/api/citas` | 201 | Entrada: `fechaHora`, `motivo`, `mascotaId`, `veterinarioId`. |
 | GET | `/api/citas` | 200 | Agenda completa. |
 | GET | `/api/citas?veterinarioId={id}` | 200 | Misma agenda filtrada. |
 | GET | `/api/citas/veterinario/{veterinarioId}` | 200 | Citas de ese veterinario, ordenadas por fecha. |
@@ -168,18 +174,18 @@ Salida de una cita: `id`, `fechaHora`, `motivo`, `mascotaNombre`, `responsableNo
 
 Reglas en `CitaService`, antes de guardar:
 
-- La fecha debe ser posterior al momento actual. Si no, 400 y el mensaje “La fecha y hora de la cita debe ser futura.”
-- La mascota y el veterinario deben existir. Si no, 404.
-- No puede haber otra cita del mismo veterinario en ese mismo `fechaHora`. Si la hay, 409 y el mensaje “El veterinario ya tiene una cita en ese horario.” El taller describe ese rechazo como 400; esta versión responde 409.
+- La fecha debe ser posterior al momento actual. `@Future` en `CitaRequest` y la comprobación de `CitaService` responden 400 con el mensaje “La fecha y hora de la cita debe ser futura.”
+- La mascota y el veterinario deben existir. Si no, 400.
+- No puede haber otra cita del mismo veterinario en ese mismo `fechaHora`. Si la hay, 400 y el mensaje “El veterinario ya tiene una cita en ese horario.”
 
 ## Orden para probar el flujo
 
 1. `POST /api/auth/register` con un correo nuevo y una contraseña de al menos 6 caracteres.
 2. Copia el `token` (o repite el login). En Swagger pulsa Authorize y pega solo el token, sin la palabra Bearer. springdoc añade el esquema Bearer.
-3. `POST /api/propietario/crear`.
-4. `POST /api/mascota/crear` con el `propietarioId` devuelto.
-5. `POST /api/veterinario/crear`.
-6. `POST /api/citas/crear` con una fecha futura, el `mascotaId` y el `veterinarioId`.
+3. `POST /api/propietarios`.
+4. `POST /api/mascotas` con el `propietarioId` devuelto.
+5. Con un token ADMIN, `POST /api/veterinarios`.
+6. `POST /api/citas` con una fecha futura, el `mascotaId` y el `veterinarioId`.
 7. `GET /api/citas/veterinario/{id}` y comprueba que solo aparecen las citas de ese profesional.
 8. Reinicia la aplicación y repite el GET. La cita sigue en MySQL.
 
@@ -202,8 +208,11 @@ Todas las respuestas de error controladas usan el mismo cuerpo:
 | Alta de propietario, mascota, veterinario o cita | 201 |
 | Campos vacíos, email inválido o contraseña corta en el registro | 400, con `errores` por campo |
 | Cita en el pasado | 400 |
-| Mascota, propietario o veterinario inexistente al usarlo en una cita o en una mascota | 404 |
-| Mismo veterinario y misma hora | 409 |
+| Mascota, propietario o veterinario inexistente al crear una mascota o una cita | 400 |
+| Mismo veterinario y misma hora | 400 |
+| Correo de registro ya usado | 400 |
+| Login con contraseña incorrecta | 401, mensaje “Credenciales inválidas” |
+| USER en `POST /api/veterinarios` | 403 |
 | Petición de negocio sin token o con token inválido | 401 |
 | Fallo no previsto | 500 con el texto “Ocurrió un error inesperado en el servidor”, sin traza ni nombres de clases |
 
@@ -212,10 +221,10 @@ El manejador global no sustituye a Spring Security: un 401 lo produce el filtro 
 ## Errores frecuentes al arrancar o probar
 
 - MySQL apagado o base distinta de `vetturno`: el arranque falla al conectar.
-- Usuario o contraseña de `application.properties` distintos de los de tu MySQL local.
+- Usuario o contraseña de `application-local.properties` distintos de los de tu MySQL local, o archivo local ausente: la conexión queda sin clave.
 - Probar un POST de negocio sin Authorize: 401.
-- Registrar otra vez el mismo email: la columna es única y la respuesta cae en el 500 genérico.
-- Poner en la base el texto `ADMIN` en lugar de `ADMIn`: el enum no coincide y el login de esa cuenta falla al cargar el rol.
+- Registrar otra vez el mismo email: 400, “El correo ya está registrado.”
+- Dejar en la base el texto `ADMIn`: el enum ahora es `ADMIN` y el login de esa cuenta falla al cargar el rol. Usa el `UPDATE` de la sección del primer administrador.
 - Enviar `fechaHora` sin el formato `yyyy-MM-ddTHH:mm:ss`.
 
 ## Matriz de pruebas del taller
@@ -229,14 +238,14 @@ Resultado esperado según el enunciado. La columna “En esta API” dice qué h
 | 3 | Registro con email inválido y clave corta | 400 con errores por campo | 400 y mapa `errores` | Pendiente |
 | 4 | Login con credenciales válidas | 200 y JWT vigente | 200 y token de 1 hora | Pendiente de captura propia del login |
 | 5 | GET de citas sin token | Acceso rechazado | 401 | Pendiente |
-| 6 | POST de veterinario con USER | 403 | No aplica: cualquier autenticado recibe 201 | Pendiente; la regla no está en `SecurityConfig` |
-| 7 | POST de veterinario con ADMIN | 201 y veterinario persistido | 201 si hay token | Captura de creación de veterinario en el punto de control 3 |
-| 8 | Creación válida de propietario | 201 y DTO sin colecciones | 201 en `/api/propietario/crear` | Capturas de creación |
-| 9 | Mascota con propietario existente | 201 y relación correcta | 201 con `propietarioId` y `propietarioNombre` | Capturas de creación y consulta |
-| 10 | Mascota con propietario inexistente | 400 y sin fila nueva | 404 y no inserta | Pendiente |
-| 11 | Cita futura con referencias válidas | 201 y cita persistida | 201 en `/api/citas/crear` | Captura de cita creada |
+| 6 | POST de veterinario con USER | 403 | 403 en `POST /api/veterinarios` | Hay que repetir la captura: las anteriores se tomaron sin esta regla |
+| 7 | POST de veterinario con ADMIN | 201 y veterinario persistido | 201 con token ADMIN | Hay que repetir la captura sobre `POST /api/veterinarios` |
+| 8 | Creación válida de propietario | 201 y DTO sin colecciones | 201 en `POST /api/propietarios` | Las capturas antiguas usan `/api/propietario/crear`; conviene repetirlas |
+| 9 | Mascota con propietario existente | 201 y relación correcta | 201 con `propietarioId` y `propietarioNombre` | Las capturas antiguas usan la ruta anterior |
+| 10 | Mascota con propietario inexistente | 400 y sin fila nueva | 400 y no inserta | Pendiente de captura con el estado nuevo |
+| 11 | Cita futura con referencias válidas | 201 y cita persistida | 201 en `POST /api/citas` | La captura antigua usa `/api/citas/crear` |
 | 12 | Cita con fecha pasada | 400 con mensaje claro | 400 | Captura de fecha pasada |
-| 13 | Segundo intento con el mismo veterinario y horario | 400 y una sola cita | 409 y una sola cita | Captura de horario duplicado |
+| 13 | Segundo intento con el mismo veterinario y horario | 400 y una sola cita | 400 y una sola cita | Hay que repetir la captura: la anterior muestra 409 |
 | 14 | Filtro de citas por veterinario | 200 y solo coincidencias | 200 en `/api/citas/veterinario/{id}` | Captura de agenda filtrada |
 | 15 | Reinicio y prueba desde Swagger con Authorize | Los datos siguen y el flujo protegido funciona | Los datos siguen por MySQL; Swagger exige token en negocio | Captura de datos tras reiniciar. Falta una captura de Swagger con Authorize |
 

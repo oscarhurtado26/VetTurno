@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/mascota")
+@RequestMapping("/api/mascotas")
 public class MascotaController {
 
     private final MascotaService mascotaService;
@@ -34,7 +34,7 @@ public class MascotaController {
         return mascotaService.listarPorPropietario(propietarioId);
     }
 
-    @PostMapping("/crear")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MascotaDTO crearMascota(@Valid @RequestBody MascotaRequest request) {
         return mascotaService.agregarMascota(request);

@@ -84,7 +84,7 @@ public class MascotaService {
         }
         return propietarioRepository.findById(propietarioId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Propietario no encontrado: " + propietarioId));
+                        HttpStatus.BAD_REQUEST, "Propietario no encontrado."));
     }
 
     private MascotaDTO aDTO(Mascota mascota) {

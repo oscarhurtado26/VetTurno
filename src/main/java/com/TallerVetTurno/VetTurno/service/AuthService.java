@@ -7,10 +7,12 @@ import com.TallerVetTurno.VetTurno.model.Rol;
 import com.TallerVetTurno.VetTurno.model.Usuario;
 import com.TallerVetTurno.VetTurno.repository.UsuarioRepository;
 import com.TallerVetTurno.VetTurno.security.JwtService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AuthService {
@@ -31,6 +33,10 @@ public class AuthService {
     }
 
     public AuthResponse registrar(RegistroRequest request) {
+        if (usuarioRepository.existsByEmail(request.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo ya está registrado.");
+        }
+
         Usuario usuario = new Usuario();
         usuario.setEmail(request.getEmail());
         usuario.setPassword(passwordEncoder.encode(request.getPassword()));

@@ -4,7 +4,9 @@ import com.TallerVetTurno.VetTurno.dto.VeterinarioDTO;
 import com.TallerVetTurno.VetTurno.dto.VeterinarioRequest;
 import com.TallerVetTurno.VetTurno.model.Veterinario;
 import com.TallerVetTurno.VetTurno.repository.VeterinarioRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -19,7 +21,7 @@ public class VeterinarioService {
 
     public VeterinarioDTO agregarVeterinario(VeterinarioRequest request) {
         if (request == null) {
-            throw new IllegalArgumentException("El veterinario no puede ser nulo");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El veterinario no puede ser nulo");
         }
         Veterinario veterinario = new Veterinario();
         veterinario.setNombre(request.nombre());
@@ -38,7 +40,8 @@ public class VeterinarioService {
 
     public VeterinarioDTO obtenerPorId(Long id) {
         Veterinario veterinario = veterinarioRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Veterinario no encontrado con id: " + id));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Veterinario no encontrado."));
         return aDTO(veterinario);
     }
 

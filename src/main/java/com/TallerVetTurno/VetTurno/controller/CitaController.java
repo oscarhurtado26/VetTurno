@@ -19,7 +19,7 @@ public class CitaController {
         this.citaService = citaService;
     }
 
-    @PostMapping("/crear")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public CitaDTO agendar(@Valid @RequestBody CitaRequest request) {
         return citaService.agendar(request);

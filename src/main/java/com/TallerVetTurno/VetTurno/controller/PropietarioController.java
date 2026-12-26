@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/propietario")
+@RequestMapping("/api/propietarios")
 public class PropietarioController {
 
     private final PropietarioService propietarioService;
@@ -29,7 +29,7 @@ public class PropietarioController {
         return propietarioService.obtenerPorId(id);
     }
 
-    @PostMapping("/crear")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PropietarioDTO crearPropietario(@Valid @RequestBody PropietarioRequest request) {
         return propietarioService.agregarPropietario(request);

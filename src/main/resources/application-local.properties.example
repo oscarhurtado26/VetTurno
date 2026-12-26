@@ -1,0 +1,4 @@
+
+DB_USER=root
+DB_PASSWORD=tu_clave_de_mysql
+JWT_SECRET=una-clave-de-al-menos-32-caracteres-aqui
